@@ -755,8 +755,30 @@
     `;
 
     const track = document.getElementById(`${containerId}-track`);
-    el.querySelector(`[data-rev-prev]`).addEventListener("click", () => track.scrollBy({ left: -340, behavior: "smooth" }));
-    el.querySelector(`[data-rev-next]`).addEventListener("click", () => track.scrollBy({ left: 340, behavior: "smooth" }));
+    const prevBtn = el.querySelector(`[data-rev-prev]`);
+    const nextBtn = el.querySelector(`[data-rev-next]`);
+
+    function getStep() {
+      const card = track.querySelector(".review-card");
+      return card ? card.offsetWidth + 20 : 340;
+    }
+
+    prevBtn.addEventListener("click", () => {
+      if (track.scrollLeft <= 10) {
+        track.scrollTo({ left: track.scrollWidth, behavior: "smooth" });
+      } else {
+        track.scrollBy({ left: -getStep(), behavior: "smooth" });
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      if (track.scrollLeft >= maxScroll - 10) {
+        track.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        track.scrollBy({ left: getStep(), behavior: "smooth" });
+      }
+    });
   };
 
   window.renderDoctorsInto = function (containerId) {
