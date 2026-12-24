@@ -713,11 +713,32 @@
       ? `from <strong>${C.reviewCount}</strong> reviews`
       : `on <strong>${C.reviewCount}</strong>`;
 
+    function buildStarsSvg(rating, size, gradId) {
+      const full = Math.floor(rating);
+      const hasHalf = rating - full > 0;
+      let html = "";
+      for (let i = 1; i <= 5; i++) {
+        let fill = "#DCE1DF";
+        if (i <= full) {
+          fill = "#F4B400";
+        } else if (i === full + 1 && hasHalf) {
+          fill = `url(#${gradId})`;
+        }
+        html += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display:inline-block;flex-shrink:0;">
+          ${i === full + 1 && hasHalf ? `<defs><linearGradient id="${gradId}"><stop offset="50%" stop-color="#F4B400"/><stop offset="50%" stop-color="#DCE1DF"/></linearGradient></defs>` : ""}
+          <path fill="${fill}" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+        </svg>`;
+      }
+      return html;
+    }
+
+    const avgRating = parseFloat(C.googleRating) || 4.9;
+
     el.innerHTML = `
       <div class="reviews-layout">
         <div class="google-summary-card">
           <div class="label">EXCELLENT</div>
-          <div class="stars-row">★★★★★</div>
+          <div class="stars-row" style="display:flex;justify-content:center;gap:3px;">${buildStarsSvg(avgRating, 21, `${containerId}-avg-half`)}</div>
           <div class="count">Rated <strong>${C.googleRating}/5</strong> ${reviewLabel}</div>
           <div class="google-wordmark">
             <span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC05">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span>
@@ -725,12 +746,12 @@
         </div>
         <div class="reviews-track-wrap">
           <div class="reviews-grid" id="${containerId}-track">
-            ${D.reviews.map((r) => `
+            ${D.reviews.map((r, idx) => `
               <article class="review-card">
                 <div>
                   <div class="review-top">
                     <div class="reviewer-meta">
-                     <div class="reviewer-avatar" style="overflow:hidden;padding:0;${r.avatarBg ? `background:${r.avatarBg};` : ""}${r.avatarColor ? `color:${r.avatarColor};` : ""}font-size:1.15rem;font-weight:600;">
+                      <div class="reviewer-avatar" style="overflow:hidden;padding:0;${r.avatarBg ? `background:${r.avatarBg};` : ""}${r.avatarColor ? `color:${r.avatarColor};` : ""}font-size:1.15rem;font-weight:600;">
                         ${r.avatar ? `<img src="images/${r.avatar}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.textContent='${r.initials}';">` : r.initials}
                       </div>
                       <div>
@@ -740,7 +761,10 @@
                     </div>
                     <span style="font-weight:800;font-size:1.05rem;color:#4285F4;">G</span>
                   </div>
-                  <div class="review-stars">★★★★★ <span class="verified-check">✓</span></div>
+                  <div class="review-stars">
+                    <span style="display:inline-flex;align-items:center;gap:2px;">${buildStarsSvg(r.rating || 5, 16, `${containerId}-rev-${idx}`)}</span>
+                    <span class="verified-check">✓</span>
+                  </div>
                   <p class="review-text">${r.text}</p>
                 </div>
               </article>
