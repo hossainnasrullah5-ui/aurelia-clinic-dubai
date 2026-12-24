@@ -730,7 +730,7 @@
                 <div>
                   <div class="review-top">
                     <div class="reviewer-meta">
-                      <div class="reviewer-avatar" style="overflow:hidden;padding:0;">
+                     <div class="reviewer-avatar" style="overflow:hidden;padding:0;${r.avatarBg ? `background:${r.avatarBg};` : ""}${r.avatarColor ? `color:${r.avatarColor};` : ""}font-size:1.15rem;font-weight:600;">
                         ${r.avatar ? `<img src="images/${r.avatar}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.textContent='${r.initials}';">` : r.initials}
                       </div>
                       <div>
