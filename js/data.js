@@ -318,35 +318,41 @@ window.CLINIC_DATA = {
     ]
   },
 
-  reviews: [
+  
+     reviews: [
     {
       name: "Amira Al-Mansoor",
       date: "2 weeks ago",
       initials: "AA",
+      avatar: "review-1.jpg",
       text: "Immaculate villa clinic on Al Wasl Road. Completely satisfied with my HydraFacial and pigmentation sessions—the dermatologist took time to examine my skin before recommending anything."
     },
     {
       name: "Hannah Bennett",
       date: "1 month ago",
       initials: "HB",
+      avatar: "review-2.jpg",
       text: "Best aesthetic clinic experience I have had in Dubai. Their cooling diode laser hair removal is genuinely comfortable, and the female therapists are attentive and professional."
     },
     {
       name: "Priya Nair",
       date: "1 month ago",
       initials: "PN",
+      avatar: "review-3.jpg",
       text: "Noticeably higher hygiene and doctor follow-through than other centers I tried in Jumeirah. My acne scars softened visibly after three CO2 laser sessions."
     },
     {
       name: "Omar Khalid",
       date: "2 months ago",
       initials: "OK",
+      avatar: "review-4.jpg",
       text: "Completed 4 sessions of GFC Hair Restoration for my thinning crown. Shedding slowed dramatically in the first month, and the WhatsApp concierge made scheduling effortless."
     },
     {
       name: "Sofia Rossi",
       date: "2 months ago",
       initials: "SR",
+      avatar: "review-5.jpg",
       text: "Visited ahead of a wedding for a customized glow plan. Transparent AED pricing, zero pushy upselling—just honest medical guidance and very natural results."
     }
   ],
