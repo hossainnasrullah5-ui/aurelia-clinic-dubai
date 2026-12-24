@@ -517,10 +517,28 @@
     const box = document.getElementById("videoModalBody");
     let mediaHtml = "";
 
+    const isClinicTour = /\b(inside|clinic|tour)\b/i.test(title);
+    const isLaserGuide = /\b(safety|guide|explained)\b/i.test(title);
+
+    const modalEyebrow = isClinicTour ? "Clinic Tour" : "Clinical Showcase";
+    const footerNote = isClinicTour
+      ? `Private villa suites in ${C.locationShort} • DHA-licensed care`
+      : `Performed by DHA-licensed specialists in ${C.locationShort}`;
+    const ctaLabel = isClinicTour
+      ? "Book Your Visit"
+      : isLaserGuide
+        ? "Book a Consultation"
+        : "Book This Treatment";
+    const bookingTarget = /hydrafacial/i.test(title)
+      ? "HydraFacial MD"
+      : isClinicTour || isLaserGuide
+        ? "General Dermatologist Consultation"
+        : title;
+
     if (videoUrl && /\.(mp4|webm|ogg)$/i.test(videoUrl)) {
       mediaHtml = `
         <div style="border-radius:18px;overflow:hidden;background:#07241E;margin-bottom:20px;">
-          <video controls autoplay playsinline style="width:100%;max-height:420px;display:block;object-fit:cover;" ${posterImg ? `poster="images/${posterImg}"` : ""}>
+          <video controls autoplay playsinline style="width:100%;max-height:420px;display:block;object-fit:contain;background:#07241E;" ${posterImg ? `poster="images/${posterImg}"` : ""}>
             <source src="${videoUrl}" type="video/mp4">
             Your browser does not support video playback.
           </video>
@@ -544,7 +562,7 @@
             <h4 style="font-family:var(--font-serif);font-size:1.65rem;margin-bottom:10px;">Inside Our Private Treatment Suite</h4>
             <p style="font-size:0.9rem;color:rgba(255,255,255,0.86);max-width:470px;margin:0 auto 20px;">Every procedure is performed in a sterile Jumeirah suite using FDA-cleared technology and personalized post-care guidance.</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-              <button class="btn btn-rose btn-sm" data-open-booking="${title}">Book This Treatment</button>
+              <button class="btn btn-rose btn-sm" data-open-booking="${bookingTarget}">${ctaLabel}</button>
               <a class="btn btn-white btn-sm" href="https://wa.me/${C.whatsappNumber}?text=${encodeURIComponent('Hello ' + C.brandName + ', could you share more details about ' + title + '?')}" target="_blank" rel="noopener">Ask Concierge</a>
             </div>
           </div>
@@ -554,14 +572,14 @@
 
     box.innerHTML = `
       <button class="modal-close" data-close-modal>&times;</button>
-      <span class="eyebrow">Clinical Showcase</span>
+      <span class="eyebrow">${modalEyebrow}</span>
       <h3 class="modal-title">${title}</h3>
       <p class="modal-subtitle">${subtitle}</p>
       ${mediaHtml}
       ${videoUrl ? `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <span style="font-size:0.86rem;color:var(--text-muted);">Performed by DHA-licensed specialists in ${C.locationShort}</span>
-        <button class="btn btn-primary btn-sm" data-open-booking="${title}">Book This Treatment</button>
+        <span style="font-size:0.86rem;color:var(--text-muted);">${footerNote}</span>
+        <button class="btn btn-primary btn-sm" data-open-booking="${bookingTarget}">${ctaLabel}</button>
       </div>` : ""}
     `;
     document.getElementById("videoModal").classList.add("open");
@@ -796,6 +814,7 @@
     setTimeout(initScrollEffects, 60);
   });
 })();
+
 /* Ambient Blur Backdrop for Treatment & Article Modal Images */
 (function () {
   function applyAmbientBackdrop(modalBodyId) {
