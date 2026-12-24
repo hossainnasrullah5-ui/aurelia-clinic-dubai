@@ -725,7 +725,7 @@
           fill = `url(#${gradId})`;
         }
         html += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display:inline-block;flex-shrink:0;">
-          ${i === full + 1 && hasHalf ? `<defs><linearGradient id="${gradId}"><stop offset="50%" stop-color="#F4B400"/><stop offset="50%" stop-color="#DCE1DF"/></linearGradient></defs>` : ""}
+         ${i === full + 1 && hasHalf ? `<defs><linearGradient id="${gradId}"><stop offset="75%" stop-color="#F4B400"/><stop offset="75%" stop-color="#DCE1DF"/></linearGradient></defs>` : ""}
           <path fill="${fill}" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
         </svg>`;
       }
