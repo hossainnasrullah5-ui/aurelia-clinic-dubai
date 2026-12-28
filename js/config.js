@@ -40,19 +40,19 @@ window.CLINIC_CONFIG = {
       else sessionStorage.removeItem(key);
     } catch (e) {}
   }
+  function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
 
   function formatPhoneDisplay(raw) {
     const digits = raw.replace(/\D/g, "");
     if (!digits) return "";
-    // UAE mobile: 971 5X XXX XXXX
     if (/^9715\d{8}$/.test(digits)) {
       return `+971 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
     }
-    // UAE landline: 971 X XXX XXXX
     if (/^971[234679]\d{7}$/.test(digits)) {
       return `+971 ${digits.slice(3, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
     }
-    // USA / Canada: +1 (XXX) XXX-XXXX
     if (/^1\d{10}$/.test(digits)) {
       return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
     }
@@ -128,7 +128,7 @@ window.CLINIC_CONFIG = {
     formattedPhone = formatPhoneDisplay(clinicPhoneRaw);
     if (formattedPhone && phoneDigits) {
       C.phonePrimary = formattedPhone;
-      C.phoneSecondary = formattedPhone; // Hides dummy 2nd phone automatically
+      C.phoneSecondary = formattedPhone;
       C.whatsappNumber = phoneDigits;
     }
   }
@@ -140,34 +140,79 @@ window.CLINIC_CONFIG = {
       : `https://instagram.com/${cleanHandle}`;
   }
 
+  // Build idempotent regexes so repeated passes never duplicate clinicName or clinicCity
+  let nameRegex = null;
+  if (clinicName) {
+    const nameParts = [
+      "Aurelia Skin & Laser",
+      "Grace Skin and Laser",
+      "Sadie Aesthetics",
+      "Aurelia"
+    ];
+    if (!/^(aurelia skin & laser|grace skin and laser|sadie aesthetics|aurelia)$/i.test(clinicName)) {
+      nameParts.unshift(escapeRegex(clinicName));
+    }
+    nameRegex = new RegExp(nameParts.join("|"), "gi");
+  }
+
+  let cityRegex = null;
+  if (clinicCity) {
+    const cityParts = [
+      "Villa 42,\\s*Al Wasl Road,\\s*Jumeirah 1,\\s*Dubai(?:,\\s*United Arab Emirates)?",
+      "Al Wasl Road,\\s*Jumeirah 1,\\s*Dubai",
+      "Villa 42,\\s*Al Wasl Road",
+      "Jumeirah 1,\\s*Dubai",
+      "Jumeirah,\\s*Dubai",
+      "Al Wasl Road",
+      "Jumeirah 1",
+      "Jumeirah",
+      "Dubai"
+    ];
+    if (!/^(villa 42|al wasl road|jumeirah 1?|dubai)$/i.test(clinicCity)) {
+      cityParts.unshift(escapeRegex(clinicCity));
+    }
+    cityRegex = new RegExp(cityParts.join("|"), "gi");
+  }
+
   function personalizeText(text) {
     if (!active || typeof text !== "string" || !text) return text;
     let updated = text;
-    if (clinicName) {
+
+    if (clinicName && nameRegex) {
       updated = updated
-        .replace(/Aurelia Skin & Laser|Aurelia|Sadie Aesthetics|Grace Skin and Laser/gi, clinicName)
+        .replace(nameRegex, clinicName)
         .replace(/concierge@aureliaclinic\.ae|aureliaclinic\.ae/gi, clinicEmail);
     } else if (clinicEmailRaw) {
       updated = updated.replace(/concierge@aureliaclinic\.ae/gi, clinicEmail);
     }
+
     if (formattedPhone) {
       updated = updated.replace(/\+971\s*4\s*555\s*0192|\+971\s*50\s*555\s*0192/g, formattedPhone);
     }
-    if (clinicCity) {
-      if (!/dubai/i.test(clinicCity)) {
+
+    if (clinicCity && cityRegex) {
+      const isDubaiArea = /dubai/i.test(clinicCity);
+      const DHA_TOKEN = "__DHA_KEEP__";
+
+      if (isDubaiArea) {
+        // Keep "Dubai Health Authority" intact instead of turning it into "Business Bay Dubai Health Authority"
+        updated = updated.replace(/Dubai Health Authority/gi, DHA_TOKEN);
+      } else {
         updated = updated.replace(/Dubai Health Authority\s*\(DHA\)/gi, "recognized medical authorities");
       }
+
       updated = updated
         .replace(/on\s+Al Wasl Road|at\s+Villa 42,\s*Al Wasl Road/gi, `in ${clinicCity}`)
-        .replace(
-          /Villa 42,\s*Al Wasl Road,\s*Jumeirah 1,\s*Dubai(?:,\s*United Arab Emirates)?|Al Wasl Road,\s*Jumeirah 1,\s*Dubai|Villa 42,\s*Al Wasl Road|Al Wasl Road|Jumeirah 1,\s*Dubai|Jumeirah,\s*Dubai|Jumeirah 1|Jumeirah|Dubai/gi,
-          clinicCity
-        );
+        .replace(cityRegex, clinicCity);
+
+      if (isDubaiArea) {
+        updated = updated.replaceAll(DHA_TOKEN, "Dubai Health Authority");
+      }
     }
+
     return updated;
   }
 
-  // Also update any static tel: / WhatsApp / Instagram links (e.g., on Contact page)
   if (active) {
     document.addEventListener("DOMContentLoaded", () => {
       if (phoneDigits) {
