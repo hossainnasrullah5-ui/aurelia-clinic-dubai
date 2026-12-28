@@ -1,7 +1,7 @@
 /* ==========================================================================
    EASY 30-SECOND BRAND CONFIGURATION (INTERNATIONAL / DYNAMIC DEMO EDITION)
    Supports instant rebranding across all 5 pages via URL:
-   ?name=Clinic+Name&city=City+Name
+   ?name=Clinic+Name&city=City&phone=971501234567&ig=handle&email=info@clinic.com
    ========================================================================== */
 window.CLINIC_CONFIG = {
   brandName: "Aurelia Skin & Laser",
@@ -26,7 +26,7 @@ window.CLINIC_CONFIG = {
   bookingSheetUrl: "https://script.google.com/macros/s/AKfycbwiBalArbFQMfikjQkbBcrYfy7YqUC3MgIpJxA3DKnff_92KCCqFmU5dRy3DIqb3RcyvQ/exec"
 };
 
-/* --- Dynamic Multi-Page Demo Engine (?name=...&city=...) --- */
+/* --- Dynamic Multi-Page Demo Engine (?name=&city=&phone=&ig=&email=) --- */
 (function () {
   const C = window.CLINIC_CONFIG;
   const params = new URLSearchParams(window.location.search);
@@ -41,25 +41,66 @@ window.CLINIC_CONFIG = {
     } catch (e) {}
   }
 
+  function formatPhoneDisplay(raw) {
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) return "";
+    // UAE mobile: 971 5X XXX XXXX
+    if (/^9715\d{8}$/.test(digits)) {
+      return `+971 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
+    }
+    // UAE landline: 971 X XXX XXXX
+    if (/^971[234679]\d{7}$/.test(digits)) {
+      return `+971 ${digits.slice(3, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+    }
+    // USA / Canada: +1 (XXX) XXX-XXXX
+    if (/^1\d{10}$/.test(digits)) {
+      return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+    }
+    return `+${digits}`;
+  }
+
   if (params.get("reset") === "1") {
-    safeSet("demo_clinic_name", "");
-    safeSet("demo_clinic_city", "");
+    ["demo_clinic_name", "demo_clinic_city", "demo_clinic_phone", "demo_clinic_ig", "demo_clinic_email"]
+      .forEach((k) => safeSet(k, ""));
   }
 
   const urlName = (params.get("name") || "").trim();
   const urlCity = (params.get("city") || "").trim();
+  const urlPhone = (params.get("phone") || "").trim();
+  const urlIg = (params.get("ig") || "").trim();
+  const urlEmail = (params.get("email") || "").trim();
 
-  if (urlName || urlCity) {
+  const prevName = safeGet("demo_clinic_name");
+  const prevCity = safeGet("demo_clinic_city");
+  const hasNewClinic = Boolean((urlName && urlName !== prevName) || (urlCity && urlCity !== prevCity));
+
+  if (hasNewClinic) {
     safeSet("demo_clinic_name", urlName);
     safeSet("demo_clinic_city", urlCity);
+    safeSet("demo_clinic_phone", urlPhone);
+    safeSet("demo_clinic_ig", urlIg);
+    safeSet("demo_clinic_email", urlEmail);
+  } else {
+    if (urlName) safeSet("demo_clinic_name", urlName);
+    if (urlCity) safeSet("demo_clinic_city", urlCity);
+    if (urlPhone) safeSet("demo_clinic_phone", urlPhone);
+    if (urlIg) safeSet("demo_clinic_ig", urlIg);
+    if (urlEmail) safeSet("demo_clinic_email", urlEmail);
   }
 
   const clinicName = urlName || safeGet("demo_clinic_name");
   const clinicCity = urlCity || safeGet("demo_clinic_city");
-  const active = Boolean(clinicName || clinicCity);
+  const clinicPhoneRaw = urlPhone || safeGet("demo_clinic_phone");
+  const clinicIgRaw = urlIg || safeGet("demo_clinic_ig");
+  const clinicEmailRaw = urlEmail || safeGet("demo_clinic_email");
+
+  const active = Boolean(clinicName || clinicCity || clinicPhoneRaw || clinicIgRaw || clinicEmailRaw);
 
   let clinicEmail = C.email;
-  if (clinicName) {
+  if (clinicEmailRaw) {
+    clinicEmail = clinicEmailRaw;
+    C.email = clinicEmail;
+  } else if (clinicName) {
     const slug = clinicName
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
@@ -67,14 +108,36 @@ window.CLINIC_CONFIG = {
       .replace(/[^a-z0-9]/g, "")
       .slice(0, 22);
     clinicEmail = slug ? `concierge@${slug}.com` : "concierge@clinic-care.com";
-    C.brandName = clinicName;
     C.email = clinicEmail;
+  }
+
+  if (clinicName) {
+    C.brandName = clinicName;
   }
 
   if (clinicCity) {
     C.locationShort = clinicCity;
     C.address = clinicCity;
     C.mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(clinicCity)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+  }
+
+  let formattedPhone = "";
+  let phoneDigits = "";
+  if (clinicPhoneRaw) {
+    phoneDigits = clinicPhoneRaw.replace(/\D/g, "");
+    formattedPhone = formatPhoneDisplay(clinicPhoneRaw);
+    if (formattedPhone && phoneDigits) {
+      C.phonePrimary = formattedPhone;
+      C.phoneSecondary = formattedPhone; // Hides dummy 2nd phone automatically
+      C.whatsappNumber = phoneDigits;
+    }
+  }
+
+  if (clinicIgRaw) {
+    const cleanHandle = clinicIgRaw.replace(/^@+/, "").trim();
+    C.instagramUrl = /^https?:\/\//i.test(cleanHandle)
+      ? cleanHandle
+      : `https://instagram.com/${cleanHandle}`;
   }
 
   function personalizeText(text) {
@@ -84,6 +147,11 @@ window.CLINIC_CONFIG = {
       updated = updated
         .replace(/Aurelia Skin & Laser|Aurelia|Sadie Aesthetics|Grace Skin and Laser/gi, clinicName)
         .replace(/concierge@aureliaclinic\.ae|aureliaclinic\.ae/gi, clinicEmail);
+    } else if (clinicEmailRaw) {
+      updated = updated.replace(/concierge@aureliaclinic\.ae/gi, clinicEmail);
+    }
+    if (formattedPhone) {
+      updated = updated.replace(/\+971\s*4\s*555\s*0192|\+971\s*50\s*555\s*0192/g, formattedPhone);
     }
     if (clinicCity) {
       if (!/dubai/i.test(clinicCity)) {
@@ -99,11 +167,33 @@ window.CLINIC_CONFIG = {
     return updated;
   }
 
+  // Also update any static tel: / WhatsApp / Instagram links (e.g., on Contact page)
+  if (active) {
+    document.addEventListener("DOMContentLoaded", () => {
+      if (phoneDigits) {
+        document.querySelectorAll('a[href^="tel:"]').forEach((a) => {
+          if (/5550192/.test(a.getAttribute("href"))) {
+            a.setAttribute("href", `tel:+${phoneDigits}`);
+          }
+        });
+        document.querySelectorAll('a[href*="wa.me/971505550192"]').forEach((a) => {
+          a.setAttribute("href", a.getAttribute("href").replace("971505550192", phoneDigits));
+        });
+      }
+      if (clinicIgRaw) {
+        document.querySelectorAll('a[href="https://instagram.com"]').forEach((a) => {
+          a.setAttribute("href", C.instagramUrl);
+        });
+      }
+    });
+  }
+
   window.DEMO_PERSONALIZATION = {
     active,
     clinicName,
     clinicCity,
     clinicEmail,
+    clinicPhone: formattedPhone,
     personalizeText
   };
 })();
