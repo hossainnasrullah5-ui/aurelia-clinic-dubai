@@ -8,13 +8,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%2307241E'/%3E%3Ccircle cx='18' cy='18' r='13' stroke='%23C8A46B' stroke-width='1.2' fill='none' opacity='0.7'/%3E%3Cpath d='M18 8C18 8 24 14 24 19C24 22.3 21.3 25 18 25C14.7 25 12 22.3 12 19C12 14 18 8 18 8Z' stroke='%23C8A46B' stroke-width='1.5' fill='rgba(200,164,107,0.22)'/%3E%3C/svg%3E">
-  <title>Aurelia Skin &amp; Laser — DHA-Licensed Aesthetic &amp; Laser Clinic in Jumeirah, Dubai</title>
-  <meta name="description" content="DHA-licensed aesthetic and laser clinic on Al Wasl Road, Jumeirah 1, Dubai offering HydraFacial MD, CO2 Laser, GFC Hair Restoration, Botox, and Diode Laser Hair Removal.">
+  <title>Aesthetic &amp; Laser Clinic — Interactive Website Demo</title>
+  <meta name="description" content="Modern dermatology and laser clinic website demo featuring treatment cards, transparent AED pricing, before/after results, and one-tap WhatsApp concierge booking.">
 
-  <!-- Open Graph / WhatsApp & Social Link Preview -->
+  <!-- Open Graph / WhatsApp & Social Link Preview (Neutral for all clinics) -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Aurelia Skin & Laser — Jumeirah 1, Dubai">
-  <meta property="og:description" content="DHA-licensed dermatology, FDA-cleared lasers, transparent AED pricing, and private WhatsApp concierge booking in Jumeirah 1, Dubai.">
+  <meta property="og:title" content="Aesthetic & Laser Clinic — Interactive Website Demo">
+  <meta property="og:description" content="Modern dermatology & laser clinic demo with treatment cards, clear AED pricing, before/after results, and one-tap WhatsApp booking.">
   <meta property="og:image" content="https://aurelia-clinic-dubai.vercel.app/images/hero-model.jpg">
   <meta property="og:url" content="https://aurelia-clinic-dubai.vercel.app/">
   <meta name="twitter:card" content="summary_large_image">
@@ -407,74 +407,84 @@
         const clinicCity = params.get("city")?.trim();
         if (!clinicName && !clinicCity) return;
 
+        const processedNodes = new WeakSet();
+        const processedEls = new WeakSet();
+
         function personalizeText(text) {
           let updated = text;
           if (clinicName) {
-            updated = updated
-              .replace(/Aurelia Skin & Laser/gi, clinicName)
-              .replace(/Aurelia/gi, clinicName);
+            updated = updated.replace(/Aurelia Skin & Laser|Aurelia/gi, clinicName);
           }
           if (clinicCity) {
-            updated = updated
-              .replace(/Al Wasl Road,\s*Jumeirah 1,\s*Dubai/gi, clinicCity)
-              .replace(/Jumeirah 1,\s*Dubai/gi, clinicCity)
-              .replace(/Jumeirah,\s*Dubai/gi, clinicCity)
-              .replace(/Jumeirah 1/gi, clinicCity)
-              .replace(/Jumeirah/gi, clinicCity)
-              .replace(/Dubai/gi, clinicCity);
+            updated = updated.replace(
+              /Al Wasl Road,\s*Jumeirah 1,\s*Dubai|Jumeirah 1,\s*Dubai|Jumeirah,\s*Dubai|Jumeirah 1|Jumeirah|Dubai/gi,
+              clinicCity
+            );
           }
           return updated;
         }
 
         function runPersonalization() {
           // 1. Update browser tab title
-          if (clinicName || clinicCity) {
-            const titleName = clinicName || "Aurelia Skin & Laser";
-            const titleCity = clinicCity || "Dubai";
-            document.title = `${titleName} — Aesthetic & Laser Clinic in ${titleCity}`;
-          }
+          const titleName = clinicName || "Aesthetic & Laser Clinic";
+          const titleCity = clinicCity || "UAE";
+          document.title = `${titleName} — Aesthetic & Laser Clinic in ${titleCity}`;
 
-          // 2. Update explicit brand tags
+          // 2. Update explicit brand tags once
           if (clinicName) {
             document.querySelectorAll("[data-brand-name]").forEach(el => {
-              el.textContent = clinicName;
+              if (!processedEls.has(el)) {
+                el.textContent = clinicName;
+                processedEls.add(el);
+              }
             });
           }
           if (clinicCity) {
             document.querySelectorAll("[data-brand-location]").forEach(el => {
-              el.textContent = clinicCity;
+              if (!processedEls.has(el)) {
+                el.textContent = clinicCity;
+                processedEls.add(el);
+              }
             });
           }
 
-          // 3. Safely update all visible text nodes without breaking buttons/sliders
+          // 3. Safely update visible text nodes once (prevents double-city replacement)
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           const textNodes = [];
           let node;
           while ((node = walker.nextNode())) {
-            const parentTag = node.parentNode && node.parentNode.nodeName;
-            if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && node.nodeValue.trim()) {
+            if (processedNodes.has(node)) continue;
+            const parent = node.parentElement;
+            if (!parent) continue;
+            const parentTag = parent.nodeName;
+            if (parentTag === "SCRIPT" || parentTag === "STYLE") continue;
+            if (parent.closest("[data-brand-name], [data-brand-location]")) continue;
+            if (node.nodeValue.trim()) {
               textNodes.push(node);
             }
           }
           textNodes.forEach(n => {
             const nextVal = personalizeText(n.nodeValue);
             if (nextVal !== n.nodeValue) n.nodeValue = nextVal;
+            processedNodes.add(n);
           });
 
-          // 4. Update video modal & image attributes
+          // 4. Update video modal attributes once
           document.querySelectorAll("[data-open-video], [data-video-sub]").forEach(el => {
+            if (processedEls.has(el)) return;
             if (el.hasAttribute("data-open-video")) {
               el.setAttribute("data-open-video", personalizeText(el.getAttribute("data-open-video")));
             }
             if (el.hasAttribute("data-video-sub")) {
               el.setAttribute("data-video-sub", personalizeText(el.getAttribute("data-video-sub")));
             }
+            processedEls.add(el);
           });
         }
 
         runPersonalization();
-        // Re-run shortly after in case header/footer mounts asynchronously
-        setTimeout(runPersonalization, 120);
+        setTimeout(runPersonalization, 150);
+        setTimeout(runPersonalization, 500);
       })();
     });
   </script>
