@@ -399,6 +399,83 @@
           }
         });
       });
+
+      // --- DYNAMIC DEMO PERSONALIZATION VIA URL (?name=...&city=...) ---
+      (function applyDynamicClinicDemo() {
+        const params = new URLSearchParams(window.location.search);
+        const clinicName = params.get("name")?.trim();
+        const clinicCity = params.get("city")?.trim();
+        if (!clinicName && !clinicCity) return;
+
+        function personalizeText(text) {
+          let updated = text;
+          if (clinicName) {
+            updated = updated
+              .replace(/Aurelia Skin & Laser/gi, clinicName)
+              .replace(/Aurelia/gi, clinicName);
+          }
+          if (clinicCity) {
+            updated = updated
+              .replace(/Al Wasl Road,\s*Jumeirah 1,\s*Dubai/gi, clinicCity)
+              .replace(/Jumeirah 1,\s*Dubai/gi, clinicCity)
+              .replace(/Jumeirah,\s*Dubai/gi, clinicCity)
+              .replace(/Jumeirah 1/gi, clinicCity)
+              .replace(/Jumeirah/gi, clinicCity)
+              .replace(/Dubai/gi, clinicCity);
+          }
+          return updated;
+        }
+
+        function runPersonalization() {
+          // 1. Update browser tab title
+          if (clinicName || clinicCity) {
+            const titleName = clinicName || "Aurelia Skin & Laser";
+            const titleCity = clinicCity || "Dubai";
+            document.title = `${titleName} — Aesthetic & Laser Clinic in ${titleCity}`;
+          }
+
+          // 2. Update explicit brand tags
+          if (clinicName) {
+            document.querySelectorAll("[data-brand-name]").forEach(el => {
+              el.textContent = clinicName;
+            });
+          }
+          if (clinicCity) {
+            document.querySelectorAll("[data-brand-location]").forEach(el => {
+              el.textContent = clinicCity;
+            });
+          }
+
+          // 3. Safely update all visible text nodes without breaking buttons/sliders
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          const textNodes = [];
+          let node;
+          while ((node = walker.nextNode())) {
+            const parentTag = node.parentNode && node.parentNode.nodeName;
+            if (parentTag !== "SCRIPT" && parentTag !== "STYLE" && node.nodeValue.trim()) {
+              textNodes.push(node);
+            }
+          }
+          textNodes.forEach(n => {
+            const nextVal = personalizeText(n.nodeValue);
+            if (nextVal !== n.nodeValue) n.nodeValue = nextVal;
+          });
+
+          // 4. Update video modal & image attributes
+          document.querySelectorAll("[data-open-video], [data-video-sub]").forEach(el => {
+            if (el.hasAttribute("data-open-video")) {
+              el.setAttribute("data-open-video", personalizeText(el.getAttribute("data-open-video")));
+            }
+            if (el.hasAttribute("data-video-sub")) {
+              el.setAttribute("data-video-sub", personalizeText(el.getAttribute("data-video-sub")));
+            }
+          });
+        }
+
+        runPersonalization();
+        // Re-run shortly after in case header/footer mounts asynchronously
+        setTimeout(runPersonalization, 120);
+      })();
     });
   </script>
 </body>
