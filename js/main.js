@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Clinic Main Interactive Engine (International / Dubai Edition)
+   Clinic Main Interactive Engine (International / Dynamic Demo Edition)
    Shared Header/Footer, Smart Image Fallback, Before/After Sliders,
    AED Pricing, Legal Modals, Video Player, Google Sheet Sync & WhatsApp Concierge
    ========================================================================== */
@@ -7,6 +7,27 @@
 (function () {
   const C = window.CLINIC_CONFIG;
   const D = window.CLINIC_DATA;
+  const DEMO = window.DEMO_PERSONALIZATION || { active: false, personalizeText: (t) => t };
+
+  // Personalize CLINIC_DATA in memory before any section renders
+  if (DEMO.active && D) {
+    const skipKeys = new Set(["id", "image", "beforeImg", "afterImg", "avatar", "avatarBg", "avatarColor", "category"]);
+    function deepPersonalize(obj) {
+      if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) {
+          if (typeof obj[i] === "string") obj[i] = DEMO.personalizeText(obj[i]);
+          else if (obj[i] && typeof obj[i] === "object") deepPersonalize(obj[i]);
+        }
+      } else if (obj && typeof obj === "object") {
+        Object.keys(obj).forEach((key) => {
+          if (skipKeys.has(key)) return;
+          if (typeof obj[key] === "string") obj[key] = DEMO.personalizeText(obj[key]);
+          else if (obj[key] && typeof obj[key] === "object") deepPersonalize(obj[key]);
+        });
+      }
+    }
+    deepPersonalize(D);
+  }
 
   window.imgTag = function (filename, alt, extraClass = "") {
     const fallback = "images/placeholders/" + filename.replace(/\.(jpg|jpeg|png|webp)$/i, ".svg");
@@ -32,7 +53,86 @@
     document.querySelectorAll("[data-brand-hours]").forEach((el) => (el.textContent = C.hours));
     document.querySelectorAll("[data-brand-rating]").forEach((el) => (el.textContent = C.googleRating));
     document.querySelectorAll("[data-brand-reviews]").forEach((el) => (el.textContent = C.reviewCount));
-    document.title = document.title.replace(/Sadie Aesthetics|Grace Skin and Laser|Aurelia Skin & Laser/g, C.brandName);
+
+    if (DEMO.active) {
+      const titleName = DEMO.clinicName || C.brandName;
+      const titleCity = DEMO.clinicCity || C.locationShort;
+      if (/Aurelia|Sadie Aesthetics|Grace Skin|Interactive Website Demo/i.test(document.title)) {
+        document.title = `${titleName} — Aesthetic & Laser Clinic in ${titleCity}`;
+      } else {
+        document.title = DEMO.personalizeText(document.title);
+      }
+    } else {
+      document.title = document.title.replace(/Sadie Aesthetics|Grace Skin and Laser|Aurelia Skin & Laser/g, C.brandName);
+    }
+  }
+
+  const processedNodes = new WeakSet();
+  const processedAttrs = new WeakSet();
+
+  function applyPagePersonalization() {
+    if (!DEMO.active) return;
+
+    // 1. Update static text nodes safely across all pages without breaking interactive listeners
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (processedNodes.has(node)) continue;
+      const parent = node.parentElement;
+      if (!parent) continue;
+      const tag = parent.nodeName;
+      if (tag === "SCRIPT" || tag === "STYLE") continue;
+      if (parent.closest("[data-brand-name], [data-brand-location], [data-brand-address], [data-brand-email]")) continue;
+      if (node.nodeValue.trim()) nodes.push(node);
+    }
+    nodes.forEach((n) => {
+      const nextVal = DEMO.personalizeText(n.nodeValue);
+      if (nextVal !== n.nodeValue) n.nodeValue = nextVal;
+      processedNodes.add(n);
+    });
+
+    // 2. Update video modal data attributes
+    document.querySelectorAll("[data-open-video], [data-video-sub]").forEach((el) => {
+      if (processedAttrs.has(el)) return;
+      if (el.hasAttribute("data-open-video")) {
+        el.setAttribute("data-open-video", DEMO.personalizeText(el.getAttribute("data-open-video")));
+      }
+      if (el.hasAttribute("data-video-sub")) {
+        el.setAttribute("data-video-sub", DEMO.personalizeText(el.getAttribute("data-video-sub")));
+      }
+      processedAttrs.add(el);
+    });
+
+    // 3. Update any embedded Google Maps iframes (e.g., on Contact page)
+    if (DEMO.clinicCity) {
+      document.querySelectorAll('iframe[src*="maps.google.com"]').forEach((iframe) => {
+        if (iframe.dataset.demoMapUpdated) return;
+        iframe.src = C.mapEmbedUrl;
+        iframe.title = `${C.brandName} Location`;
+        iframe.dataset.demoMapUpdated = "true";
+      });
+    }
+
+    // 4. Preserve ?name=...&city=... on internal page links + fix static mailto links
+    const qsParams = new URLSearchParams();
+    if (DEMO.clinicName) qsParams.set("name", DEMO.clinicName);
+    if (DEMO.clinicCity) qsParams.set("city", DEMO.clinicCity);
+    const qs = qsParams.toString();
+
+    document.querySelectorAll("a[href]").forEach((a) => {
+      const rawHref = a.getAttribute("href");
+      if (!rawHref) return;
+      if (/aureliaclinic\.ae/i.test(rawHref)) {
+        a.setAttribute("href", `mailto:${C.email}`);
+        return;
+      }
+      if (!qs || rawHref.startsWith("#") || /^(mailto:|tel:|javascript:|https?:)/i.test(rawHref)) return;
+      const [beforeHash, hashPart] = rawHref.split("#");
+      const basePath = beforeHash.split("?")[0];
+      if (!basePath) return;
+      a.setAttribute("href", `${basePath}?${qs}${hashPart ? "#" + hashPart : ""}`);
+    });
   }
 
   const logoSvg = `
@@ -188,7 +288,7 @@
 
       ${showMap ? `
       <section class="map-section" aria-label="Clinic Location Map">
-        <iframe src="${C.mapEmbedUrl}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="${C.brandName} Location"></iframe>
+        <iframe src="${C.mapEmbedUrl}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="${C.brandName} Location" data-demo-map-updated="true"></iframe>
       </section>
       ` : ""}
 
@@ -280,10 +380,10 @@
             <button class="qc-close" id="quickChatClose">&times;</button>
           </div>
           <div class="qc-body">
-            <div class="qc-msg">Welcome to ${C.brandName}. How may our Jumeirah dermatology concierge assist you today?</div>
+            <div class="qc-msg">Welcome to ${C.brandName}. How may our ${C.locationShort} dermatology concierge assist you today?</div>
             <button class="qc-opt" data-qc-msg="Hello ${C.brandName}, I would like to book a Dermatologist Consultation.">📅 Book an Appointment</button>
             <button class="qc-opt" data-qc-msg="Hello ${C.brandName}, could you please share your AED treatment pricing and current packages?">💎 AED Pricing &amp; Packages</button>
-            <button class="qc-opt" data-qc-msg="Hello ${C.brandName}, please share your Jumeirah clinic location pin and parking details.">📍 Location &amp; Parking Details</button>
+            <button class="qc-opt" data-qc-msg="Hello ${C.brandName}, please share your ${C.locationShort} clinic location pin and parking details.">📍 Location &amp; Parking Details</button>
           </div>
         </div>
       </div>
@@ -398,7 +498,7 @@
             phone: phone ? "'" + phone : "",
             treatment: treatment,
             date: `${date} (${slot})`,
-            message: notes ? `[Dubai Booking Modal] ${notes}` : "[Dubai Booking Modal]"
+            message: notes ? `[${C.brandName} - ${C.locationShort}] ${notes}` : `[${C.brandName} - ${C.locationShort}]`
           })
         }).catch((err) => console.error("Sheet Error:", err));
       }
@@ -522,7 +622,7 @@
 
     const modalEyebrow = isClinicTour ? "Clinic Tour" : "Clinical Showcase";
     const footerNote = isClinicTour
-      ? `Private villa suites in ${C.locationShort} • DHA-licensed care`
+      ? `Private clinical suites in ${C.locationShort} • DHA-licensed care`
       : `Performed by DHA-licensed specialists in ${C.locationShort}`;
     const ctaLabel = isClinicTour
       ? "Book Your Visit"
@@ -560,7 +660,7 @@
           <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;color:#FFF;background:linear-gradient(180deg,rgba(7,36,30,0.45),rgba(7,36,30,0.88));">
             <span style="font-size:0.75rem;letter-spacing:0.14em;text-transform:uppercase;color:#C8A46B;margin-bottom:8px;">DHA-Licensed Protocol • ${C.locationShort}</span>
             <h4 style="font-family:var(--font-serif);font-size:1.65rem;margin-bottom:10px;">Inside Our Private Treatment Suite</h4>
-            <p style="font-size:0.9rem;color:rgba(255,255,255,0.86);max-width:470px;margin:0 auto 20px;">Every procedure is performed in a sterile Jumeirah suite using FDA-cleared technology and personalized post-care guidance.</p>
+            <p style="font-size:0.9rem;color:rgba(255,255,255,0.86);max-width:470px;margin:0 auto 20px;">Every procedure is performed in a sterile ${C.locationShort} suite using FDA-cleared technology and personalized post-care guidance.</p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
               <button class="btn btn-rose btn-sm" data-open-booking="${bookingTarget}">${ctaLabel}</button>
               <a class="btn btn-white btn-sm" href="https://wa.me/${C.whatsappNumber}?text=${encodeURIComponent('Hello ' + C.brandName + ', could you share more details about ' + title + '?')}" target="_blank" rel="noopener">Ask Concierge</a>
@@ -597,7 +697,7 @@
       <h3 class="modal-title">${isPrivacy ? "Privacy Policy" : "Terms of Service"}</h3>
       <div class="article-body" style="font-size:0.93rem;line-height:1.75;">
         ${isPrivacy ? `
-          <p><strong>1. Confidentiality &amp; UAE Data Standards:</strong> ${C.brandName} respects patient privacy in accordance with UAE Personal Data Protection standards and Dubai Health Authority (DHA) clinical confidentiality guidelines.</p>
+          <p><strong>1. Confidentiality &amp; Data Standards:</strong> ${C.brandName} respects patient privacy in accordance with medical data protection standards and clinical confidentiality guidelines.</p>
           <p><strong>2. Information We Collect:</strong> When you submit an appointment request or consultation inquiry, we collect only your name, contact number, email (if provided), and preferred treatment details strictly to coordinate your clinic visit.</p>
           <p><strong>3. No Third-Party Sale:</strong> We never sell, rent, or trade your personal contact details. Access to booking records is limited to authorized patient concierge staff.</p>
           <p><strong>4. Contact &amp; Removal Requests:</strong> To update or remove your inquiry data at any time, email our clinic desk at <strong>${C.email}</strong>.</p>
@@ -647,7 +747,7 @@
         e.preventDefault();
         openVideoModal(
           vidBtn.dataset.openVideo,
-          vidBtn.dataset.videoSub || "Inside our Jumeirah dermatology suite",
+          vidBtn.dataset.videoSub || `Inside our ${C.locationShort} dermatology suite`,
           vidBtn.dataset.videoUrl || "",
           vidBtn.dataset.videoPoster || ""
         );
@@ -725,7 +825,7 @@
           fill = `url(#${gradId})`;
         }
         html += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display:inline-block;flex-shrink:0;">
-         ${i === full + 1 && hasHalf ? `<defs><linearGradient id="${gradId}"><stop offset="75%" stop-color="#F4B400"/><stop offset="75%" stop-color="#DCE1DF"/></linearGradient></defs>` : ""}
+        ${i === full + 1 && hasHalf ? `<defs><linearGradient id="${gradId}"><stop offset="75%" stop-color="#F4B400"/><stop offset="75%" stop-color="#DCE1DF"/></linearGradient></defs>` : ""}
           <path fill="${fill}" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
         </svg>`;
       }
@@ -856,7 +956,10 @@
     renderHeader();
     renderFooterAndModals();
     hydrateBrandTokens();
+    applyPagePersonalization();
     bindGlobalEvents();
+    setTimeout(applyPagePersonalization, 150);
+    setTimeout(applyPagePersonalization, 500);
     setTimeout(initScrollEffects, 60);
   });
 })();
